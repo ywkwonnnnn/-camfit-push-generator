@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAMFIT Push Copy Generator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Noto Sans KR',sans-serif;background:#0f1117;color:#e0e0e0;min-height:100vh;}
+
+/* Layout */
+.app{display:flex;height:100vh;}
+.sidebar{width:240px;background:#13151d;border-right:1px solid rgba(255,255,255,0.06);display:flex;flex-direction:column;flex-shrink:0;}
+.sidebar-brand{padding:20px 24px;font-size:15px;font-weight:800;color:#7c8aff;border-bottom:1px solid rgba(255,255,255,0.06);letter-spacing:-0.3px;}
+.sidebar-brand small{display:block;font-size:10px;font-weight:400;color:rgba(255,255,255,0.3);margin-top:2px;letter-spacing:1px;}
+.sidebar-nav{flex:1;padding:12px;display:flex;flex-direction:column;gap:2px;}
+.nav-item{padding:10px 14px;border-radius:10px;font-size:13px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;transition:all 0.15s;display:flex;align-items:center;gap:10px;}
+.nav-item:hover{background:rgba(255,255,255,0.04);color:rgba(255,255,255,0.8);}
+.nav-item.active{background:rgba(124,138,255,0.1);color:#7c8aff;font-weight:600;}
+.nav-icon{width:20px;text-align:center;font-size:14px;}
+.main{flex:1;overflow-y:auto;padding:0;}
+.page{display:none;padding:32px 40px;max-width:1100px;}
+.page.active{display:block;}
+.page-title{font-size:24px;font-weight:800;color:#fff;margin-bottom:4px;}
+.page-sub{font-size:13px;color:rgba(255,255,255,0.35);margin-bottom:28px;}
+
+/* Form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;}
+.form-group{display:flex;flex-direction:column;gap:6px;}
+.form-group.full{grid-column:1/-1;}
+.form-label{font-size:12px;font-weight:600;color:rgba(255,255,255,0.45);letter-spacing:0.3px;}
+.form-select,.form-input{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 14px;font-size:13px;color:#e0e0e0;font-family:inherit;outline:none;transition:border 0.2s;}
+.form-select:focus,.form-input:focus{border-color:rgba(124,138,255,0.4);}
+.form-select option{background:#1a1c28;color:#e0e0e0;}
+
+/* Buttons */
+.btn{padding:10px 20px;border-radius:10px;border:none;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:all 0.15s;}
+.btn-primary{background:#7c8aff;color:#fff;}
+.btn-primary:hover{background:#6b7bff;transform:translateY(-1px);}
+.btn-ghost{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);color:rgba(255,255,255,0.6);}
+.btn-ghost:hover{background:rgba(255,255,255,0.08);color:#fff;}
+.btn-sm{padding:6px 14px;font-size:12px;border-radius:8px;}
+.btn-danger{background:rgba(239,68,68,0.1);color:#ef4444;border:1px solid rgba(239,68,68,0.2);}
+.btn-danger:hover{background:rgba(239,68,68,0.2);}
+.btn-row{display:flex;gap:8px;align-items:center;}
+
+/* Copy Cards */
+.copy-list{display:flex;flex-direction:column;gap:12px;}
+.copy-card{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:20px;transition:all 0.2s;position:relative;}
+.copy-card:hover{border-color:rgba(124,138,255,0.3);background:rgba(124,138,255,0.03);}
+.copy-card.selected{border-color:#7c8aff;background:rgba(124,138,255,0.06);}
+.copy-num{font-size:11px;font-weight:700;color:rgba(124,138,255,0.5);margin-bottom:8px;}
+.copy-title{font-size:15px;font-weight:600;color:#fff;margin-bottom:4px;line-height:1.5;}
+.copy-body{font-size:14px;color:rgba(255,255,255,0.6);line-height:1.5;}
+.copy-actions{display:flex;gap:8px;margin-top:12px;}
+.copy-badge{position:absolute;top:16px;right:16px;padding:3px 10px;border-radius:12px;font-size:10px;font-weight:700;background:rgba(52,211,153,0.15);color:#34d399;display:none;}
+.copy-card.selected .copy-badge{display:block;}
+
+/* Tables */
+.table-wrap{background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:14px;overflow:hidden;}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;}
+.tbl th{text-align:left;padding:12px 16px;font-weight:600;color:rgba(255,255,255,0.4);border-bottom:1px solid rgba(255,255,255,0.06);font-size:11px;text-transform:uppercase;letter-spacing:0.5px;}
+.tbl td{padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.03);color:rgba(255,255,255,0.7);}
+.tbl tr:last-child td{border:none;}
+.tbl tr:hover td{background:rgba(124,138,255,0.03);}
+.tbl .num{text-align:right;font-variant-numeric:tabular-nums;}
+.tbl .ctr{font-weight:700;}
+.ctr-high{color:#34d399;}
+.ctr-mid{color:#fbbf24;}
+.ctr-low{color:#ef4444;}
+
+/* KPI Cards */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px;}
+.kpi{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:20px;}
+.kpi-label{font-size:11px;font-weight:600;color:rgba(255,255,255,0.35);margin-bottom:6px;letter-spacing:0.3px;}
+.kpi-value{font-size:26px;font-weight:800;color:#fff;}
+.kpi-value small{font-size:14px;color:rgba(255,255,255,0.4);font-weight:500;}
+
+/* Chart */
+.chart-card{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:24px;margin-bottom:20px;}
+.chart-card h3{font-size:14px;font-weight:600;color:rgba(255,255,255,0.6);margin-bottom:16px;}
+.chart-wrap{height:260px;position:relative;}
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;}
+
+/* Upload */
+.upload-zone{border:2px dashed rgba(255,255,255,0.1);border-radius:14px;padding:40px;text-align:center;cursor:pointer;transition:all 0.2s;margin-bottom:24px;}
+.upload-zone:hover{border-color:rgba(124,138,255,0.4);background:rgba(124,138,255,0.03);}
+.upload-zone.dragover{border-color:#7c8aff;background:rgba(124,138,255,0.06);}
+.upload-icon{font-size:36px;margin-bottom:12px;color:rgba(255,255,255,0.2);}
+.upload-text{font-size:14px;color:rgba(255,255,255,0.4);}
+.upload-text strong{color:rgba(255,255,255,0.6);}
+
+/* Selection history */
+.history-card{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:16px 20px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:flex-start;}
+.history-copy{flex:1;}
+.history-meta{font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:6px;display:flex;gap:12px;}
+.history-text{font-size:13px;color:rgba(255,255,255,0.7);line-height:1.6;white-space:pre-line;}
+.history-actions{flex-shrink:0;margin-left:16px;}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:#1e2030;border:1px solid rgba(124,138,255,0.3);border-radius:12px;padding:14px 20px;font-size:13px;color:#7c8aff;font-weight:500;transform:translateY(80px);opacity:0;transition:all 0.3s;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,0.3);}
+.toast.show{transform:translateY(0);opacity:1;}
+
+/* Empty state */
+.empty{text-align:center;padding:60px 20px;color:rgba(255,255,255,0.25);font-size:14px;}
+.empty-icon{font-size:40px;margin-bottom:12px;opacity:0.3;}
+
+/* Trend cards */
+.trend-tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
+.trend-tab{padding:8px 16px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);color:rgba(255,255,255,0.5);transition:all 0.15s;}
+.trend-tab:hover{background:rgba(124,138,255,0.1);color:#7c8aff;}
+.trend-tab.active{background:rgba(124,138,255,0.15);border-color:rgba(124,138,255,0.4);color:#7c8aff;}
+.cal-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.cal-card{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:18px;transition:all 0.2s;cursor:default;}
+.cal-card:hover{border-color:rgba(124,138,255,0.2);}
+.cal-card.peak{border-left:3px solid #ef4444;}
+.cal-card.shoulder{border-left:3px solid #fbbf24;}
+.cal-card.off{border-left:3px solid #34d399;}
+.cal-month{font-size:16px;font-weight:700;color:#fff;margin-bottom:8px;}
+.cal-badge{display:inline-block;padding:2px 8px;border-radius:8px;font-size:10px;font-weight:600;margin-bottom:8px;}
+.cal-badge.peak{background:rgba(239,68,68,0.15);color:#ef4444;}
+.cal-badge.shoulder{background:rgba(251,191,36,0.15);color:#fbbf24;}
+.cal-badge.off{background:rgba(52,211,153,0.15);color:#34d399;}
+.cal-info{font-size:12px;color:rgba(255,255,255,0.45);line-height:1.7;}
+.cal-info strong{color:rgba(255,255,255,0.7);}
+.demand-bar{height:6px;background:rgba(255,255,255,0.06);border-radius:3px;margin-top:8px;}
+.demand-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#34d399,#fbbf24,#ef4444);}
+.insight-card{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:20px;margin-bottom:12px;}
+.insight-card.high{border-left:3px solid #ef4444;}
+.insight-card.medium{border-left:3px solid #fbbf24;}
+.insight-card.low{border-left:3px solid #34d399;}
+.insight-type{font-size:10px;font-weight:700;color:rgba(124,138,255,0.6);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;}
+.insight-title{font-size:15px;font-weight:700;color:#fff;margin-bottom:6px;}
+.insight-desc{font-size:13px;color:rgba(255,255,255,0.5);line-height:1.6;}
+.tag-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.tag{padding:4px 12px;border-radius:14px;font-size:11px;font-weight:600;background:rgba(124,138,255,0.1);color:#7c8aff;}
+.market-bar{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);}
+.market-bar:last-child{border:none;}
+.market-name{width:80px;font-size:13px;font-weight:600;color:rgba(255,255,255,0.7);flex-shrink:0;}
+.market-track{flex:1;height:24px;background:rgba(255,255,255,0.04);border-radius:6px;overflow:hidden;position:relative;}
+.market-fill{height:100%;border-radius:6px;display:flex;align-items:center;padding:0 10px;font-size:11px;font-weight:600;color:#fff;transition:width 0.6s;}
+.market-val{width:50px;text-align:right;font-size:13px;font-weight:700;color:rgba(255,255,255,0.6);flex-shrink:0;}
+.loading-spinner{text-align:center;padding:40px;color:rgba(255,255,255,0.3);font-size:13px;}
+
+/* Responsive */
+@media(max-width:768px){
+  .sidebar{width:60px;}.sidebar-brand small,.nav-item span{display:none;}
+  .sidebar-brand{padding:16px;font-size:12px;text-align:center;}
+  .page{padding:20px;}
+  .kpi-row,.form-grid{grid-template-columns:1fr;}
+  .chart-row{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">CAMFIT<small>PUSH COPY GENERATOR</small></div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" data-page="generate">
+        <div class="nav-icon">&#9998;</div><span>카피 생성</span>
+      </div>
+      <div class="nav-item" data-page="history">
+        <div class="nav-icon">&#9776;</div><span>선정 이력</span>
+      </div>
+      <div class="nav-item" data-page="upload">
+        <div class="nav-icon">&#8682;</div><span>데이터 관리</span>
+      </div>
+      <div class="nav-item" data-page="dashboard">
+        <div class="nav-icon">&#9632;</div><span>CTR 대시보드</span>
+      </div>
+      <div style="height:1px;background:rgba(255,255,255,0.06);margin:8px 0;"></div>
+      <div class="nav-item" data-page="trends">
+        <div class="nav-icon">&#9650;</div><span>트렌드 리서치</span>
+      </div>
+      <div class="nav-item" data-page="calendar">
+        <div class="nav-icon">&#9783;</div><span>시즌 캘린더</span>
+      </div>
+      <div class="nav-item" data-page="market">
+        <div class="nav-icon">&#9673;</div><span>시장 동향</span>
+      </div>
+      <div class="nav-item" data-page="insights">
+        <div class="nav-icon">&#9733;</div><span>푸시 인사이트</span>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- PAGE: Generate -->
+    <div class="page active" id="page-generate">
+      <div class="page-title">앱푸시 카피 생성</div>
+      <div class="page-sub">기획전과 옵션을 설정하면 학습된 패턴 기반으로 카피를 생성합니다</div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <div class="form-label">기획전 유형</div>
+          <select class="form-select" id="campaignType">
+            <option value="인기급상승">인기급상승</option>
+            <option value="신규입점">신규입점</option>
+            <option value="위클리픽">위클리픽</option>
+            <option value="할인/쿠폰">할인/쿠폰</option>
+            <option value="시즌캠핑">시즌캠핑</option>
+            <option value="테마캠핑">테마캠핑</option>
+            <option value="숙박세일">숙박세일</option>
+            <option value="기타">기타</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <div class="form-label">혜택 금액 (없으면 비워두세요)</div>
+          <input class="form-input" id="benefitAmount" placeholder="예: 15000, 20000">
+        </div>
+        <div class="form-group">
+          <div class="form-label">시즌</div>
+          <select class="form-select" id="season">
+            <option value="auto">자동 (발송일 기준)</option>
+            <option value="spring">봄</option>
+            <option value="summer">여름</option>
+            <option value="fall">가을</option>
+            <option value="winter">겨울</option>
+            <option value="none">시즌 없음</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <div class="form-label">톤</div>
+          <select class="form-select" id="tone">
+            <option value="casual">캐주얼 (대화체)</option>
+            <option value="neutral">중립</option>
+            <option value="urgent">긴급/긴박</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <div class="form-label">발송 예정일</div>
+          <input class="form-input" id="sendDate" type="date">
+        </div>
+        <div class="form-group">
+          <div class="form-label">커스텀 주제 (선택)</div>
+          <input class="form-input" id="customSubject" placeholder="예: 봄맞이 추천 캠핑장">
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-bottom:28px;">
+        <button class="btn btn-primary" onclick="generateCopies()">카피 10안 생성</button>
+        <button class="btn btn-ghost" onclick="generateCopies(20)">20안 생성</button>
+      </div>
+
+      <div id="copyResults">
+        <div class="empty">
+          <div class="empty-icon">&#9998;</div>
+          옵션을 설정하고 '카피 생성' 버튼을 눌러주세요
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: History -->
+    <div class="page" id="page-history">
+      <div class="page-title">선정 이력</div>
+      <div class="page-sub">선정된 푸시 카피 이력을 관리합니다</div>
+      <div id="historyList">
+        <div class="empty">
+          <div class="empty-icon">&#9776;</div>
+          아직 선정된 카피가 없습니다
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: Upload -->
+    <div class="page" id="page-upload">
+      <div class="page-title">데이터 관리</div>
+      <div class="page-sub">앱푸시 성과 엑셀 파일을 업로드하여 학습 데이터를 업데이트합니다</div>
+
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon">&#8682;</div>
+        <div class="upload-text">
+          <strong>클릭</strong>하거나 파일을 <strong>드래그</strong>하여 업로드<br>
+          <span style="font-size:12px;color:rgba(255,255,255,0.25);">(.xlsx, .csv, .pdf 지원 / 컬럼: 발송일, 기획전명, 내용, 발송인원, 클릭수, 클릭율)</span>
+        </div>
+      </div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.pdf" style="display:none" onchange="uploadFile(this)">
+
+      <div id="uploadResult" style="margin-bottom:24px;"></div>
+
+      <h3 style="font-size:14px;font-weight:600;color:rgba(255,255,255,0.5);margin-bottom:12px;">업로드 이력</h3>
+      <div id="uploadHistory"></div>
+    </div>
+
+    <!-- PAGE: Dashboard -->
+    <div class="page" id="page-dashboard">
+      <div class="page-title">CTR 대시보드</div>
+      <div class="page-sub">학습된 앱푸시 데이터의 성과를 분석합니다</div>
+
+      <div class="kpi-row" id="dashKpis"></div>
+
+      <div class="chart-row">
+        <div class="chart-card">
+          <h3>기획전별 평균 CTR</h3>
+          <div class="chart-wrap"><canvas id="chartCampaignCtr"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>기획전별 총 클릭수</h3>
+          <div class="chart-wrap"><canvas id="chartCampaignClicks"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>TOP 10 고성과 카피</h3>
+        <div class="table-wrap">
+          <table class="tbl" id="topCopiesTable">
+            <thead><tr><th>#</th><th>기획전</th><th>카피</th><th class="num">클릭수</th><th class="num">발송수</th><th class="num">CTR</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>WORST 5 저성과 카피</h3>
+        <div class="table-wrap">
+          <table class="tbl" id="bottomCopiesTable">
+            <thead><tr><th>#</th><th>기획전</th><th>카피</th><th class="num">클릭수</th><th class="num">발송수</th><th class="num">CTR</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: Trends -->
+    <div class="page" id="page-trends">
+      <div class="page-title">검색 트렌드 리서치</div>
+      <div class="page-sub">Google Trends 기반 한국 숙소/캠핑 검색 트렌드 (데이터는 6시간 캐싱)</div>
+
+      <div class="trend-tabs" id="trendPresets"></div>
+
+      <div class="form-grid" style="margin-bottom:16px;">
+        <div class="form-group">
+          <div class="form-label">기간</div>
+          <select class="form-select" id="trendTimeframe">
+            <option value="today 1-m">최근 1개월</option>
+            <option value="today 3-m" selected>최근 3개월</option>
+            <option value="today 12-m">최근 12개월</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <div class="form-label">커스텀 키워드 (쉼표 구분, 최대 5개)</div>
+          <input class="form-input" id="trendCustomKw" placeholder="예: 캠핑, 펜션, 글램핑">
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-bottom:24px;">
+        <button class="btn btn-primary" onclick="searchTrend()">트렌드 조회</button>
+      </div>
+
+      <div id="trendChartArea">
+        <div class="empty"><div class="empty-icon">&#9650;</div>프리셋을 선택하거나 키워드를 입력 후 조회하세요</div>
+      </div>
+
+      <div style="margin-top:24px;">
+        <h3 style="font-size:14px;font-weight:600;color:rgba(255,255,255,0.5);margin-bottom:12px;">관련 급상승 검색어</h3>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="form-group">
+            <div class="form-label">기준 키워드</div>
+            <input class="form-input" id="relatedKw" placeholder="예: 캠핑" value="캠핑">
+          </div>
+          <div class="form-group" style="justify-content:flex-end;">
+            <button class="btn btn-ghost" onclick="searchRelated()" style="align-self:flex-end;">관련 검색어 조회</button>
+          </div>
+        </div>
+        <div id="relatedArea"></div>
+      </div>
+    </div>
+
+    <!-- PAGE: Calendar -->
+    <div class="page" id="page-calendar">
+      <div class="page-title">시즌 캘린더</div>
+      <div class="page-sub">월별 성수기/비수기, 연휴, 캠핑 트렌드 및 추천 기획전</div>
+      <div style="display:flex;gap:12px;margin-bottom:20px;font-size:12px;color:rgba(255,255,255,0.4);">
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#ef4444;margin-right:4px;"></span>성수기</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#fbbf24;margin-right:4px;"></span>준성수기</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#34d399;margin-right:4px;"></span>비수기</span>
+      </div>
+      <div class="cal-grid" id="calendarGrid"></div>
+    </div>
+
+    <!-- PAGE: Market -->
+    <div class="page" id="page-market">
+      <div class="page-title">숙소 시장 동향</div>
+      <div class="page-sub">한국 숙소 예약 시장 유형별/지역별 트렌드 (업계 데이터 기반 프리셋)</div>
+
+      <div class="chart-row">
+        <div class="chart-card">
+          <h3>숙소 유형별 시장 점유율</h3>
+          <div id="marketTypeChart"></div>
+        </div>
+        <div class="chart-card">
+          <h3>지역별 캠핑 수요 비중</h3>
+          <div id="marketRegionChart"></div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>숙소 유형별 상세</h3>
+        <div class="table-wrap">
+          <table class="tbl" id="marketTypeTable">
+            <thead><tr><th>유형</th><th class="num">점유율</th><th class="num">성장률</th><th>성수기</th><th>특이사항</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>소비자 프로필</h3>
+        <div id="consumerProfile" style="display:grid;grid-template-columns:1fr 1fr;gap:0 40px;"></div>
+      </div>
+
+      <div class="chart-card">
+        <h3>지역별 상세</h3>
+        <div class="table-wrap">
+          <table class="tbl" id="marketRegionTable">
+            <thead><tr><th>지역</th><th class="num">수요 비중</th><th>인기 키워드</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: Insights -->
+    <div class="page" id="page-insights">
+      <div class="page-title">푸시 인사이트</div>
+      <div class="page-sub">현재 시점 기준 트렌드/시즌 기반 푸시 발송 전략 제안</div>
+
+      <div class="form-grid" style="margin-bottom:20px;">
+        <div class="form-group">
+          <div class="form-label">기준 월 선택</div>
+          <select class="form-select" id="insightMonth">
+            <option value="0">현재 월 (자동)</option>
+            <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
+            <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
+            <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
+            <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
+          </select>
+        </div>
+        <div class="form-group" style="justify-content:flex-end;">
+          <button class="btn btn-primary" onclick="loadInsights()" style="align-self:flex-end;">인사이트 조회</button>
+        </div>
+      </div>
+
+      <div id="insightsArea">
+        <div class="loading-spinner">인사이트 로딩 중...</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Navigation ──
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    item.classList.add('active');
+    document.getElementById('page-' + item.dataset.page).classList.add('active');
+    if (item.dataset.page === 'history') loadHistory();
+    if (item.dataset.page === 'dashboard') loadDashboard();
+    if (item.dataset.page === 'upload') loadUploadHistory();
+    if (item.dataset.page === 'trends') initTrends();
+    if (item.dataset.page === 'calendar') loadCalendar();
+    if (item.dataset.page === 'market') loadMarket();
+    if (item.dataset.page === 'insights') loadInsights();
+  });
+});
+
+// ── Toast ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── Generate ──
+async function generateCopies(count = 10) {
+  const body = {
+    campaign_type: document.getElementById('campaignType').value,
+    benefit_amount: document.getElementById('benefitAmount').value || null,
+    season: document.getElementById('season').value,
+    tone: document.getElementById('tone').value,
+    send_date: document.getElementById('sendDate').value || null,
+    custom_subject: document.getElementById('customSubject').value || null,
+    count: count,
+  };
+
+  const res = await fetch('/api/generate', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+  });
+  const data = await res.json();
+
+  const container = document.getElementById('copyResults');
+  if (!data.copies || data.copies.length === 0) {
+    container.innerHTML = '<div class="empty">생성된 카피가 없습니다. 옵션을 변경해보세요.</div>';
+    return;
+  }
+
+  container.innerHTML = '<div class="copy-list">' + data.copies.map((c, i) => `
+    <div class="copy-card" id="copy-${i}" data-title="${esc(c.title)}" data-body="${esc(c.body)}" data-full="${esc(c.full)}">
+      <div class="copy-badge">SELECTED</div>
+      <div class="copy-num">${String(i+1).padStart(2,'0')}</div>
+      <div class="copy-title">${esc(c.title)}</div>
+      <div class="copy-body">${esc(c.body)}</div>
+      <div class="copy-actions">
+        <button class="btn btn-primary btn-sm" onclick="selectCopy(${i})">선정</button>
+        <button class="btn btn-ghost btn-sm" onclick="copyCopy(${i})">복사</button>
+      </div>
+    </div>
+  `).join('') + '</div>';
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function selectCopy(idx) {
+  const card = document.getElementById('copy-' + idx);
+  const campaign = document.getElementById('campaignType').value;
+  const sendDate = document.getElementById('sendDate').value;
+
+  await fetch('/api/select', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      campaign_type: campaign,
+      title: card.dataset.title,
+      body: card.dataset.body,
+      full_copy: card.dataset.full,
+      send_date: sendDate,
+    })
+  });
+
+  document.querySelectorAll('.copy-card').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+  showToast('카피가 선정되었습니다');
+}
+
+function copyCopy(idx) {
+  const card = document.getElementById('copy-' + idx);
+  navigator.clipboard.writeText(card.dataset.full.replace(/\\n/g, '\n'));
+  showToast('클립보드에 복사되었습니다');
+}
+
+// ── History ──
+async function loadHistory() {
+  const res = await fetch('/api/selections');
+  const data = await res.json();
+  const container = document.getElementById('historyList');
+
+  if (!data.selections || data.selections.length === 0) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">&#9776;</div>아직 선정된 카피가 없습니다</div>';
+    return;
+  }
+
+  container.innerHTML = data.selections.map(s => `
+    <div class="history-card">
+      <div class="history-copy">
+        <div class="history-meta">
+          <span>${s.campaign_type || ''}</span>
+          <span>${s.send_date || ''}</span>
+          <span>${s.created_at || ''}</span>
+        </div>
+        <div class="history-text">${esc(s.full_copy)}</div>
+      </div>
+      <div class="history-actions">
+        <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText(\`${s.full_copy.replace(/`/g,"'")}\`);showToast('복사됨');">복사</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSelection(${s.id})">삭제</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function deleteSelection(id) {
+  await fetch('/api/selections/' + id, {method: 'DELETE'});
+  showToast('삭제되었습니다');
+  loadHistory();
+}
+
+// ── Upload ──
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length > 0) {
+    const fi = document.getElementById('fileInput');
+    fi.files = e.dataTransfer.files;
+    uploadFile(fi);
+  }
+});
+
+async function uploadFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+
+  const resultEl = document.getElementById('uploadResult');
+  resultEl.innerHTML = '<div style="color:rgba(255,255,255,0.4);font-size:13px;">업로드 중...</div>';
+
+  try {
+    const res = await fetch('/api/upload', {method: 'POST', body: fd});
+    const data = await res.json();
+
+    if (data.error) {
+      resultEl.innerHTML = `<div style="color:#ef4444;font-size:13px;">${data.error}</div>`;
+      return;
+    }
+
+    resultEl.innerHTML = `
+      <div class="chart-card" style="border-color:rgba(52,211,153,0.2);">
+        <h3 style="color:#34d399;">업로드 완료</h3>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:12px;">
+          <div><div style="font-size:11px;color:rgba(255,255,255,0.35);">파일명</div><div style="font-size:14px;font-weight:600;color:#fff;">${data.filename}</div></div>
+          <div><div style="font-size:11px;color:rgba(255,255,255,0.35);">데이터 수</div><div style="font-size:14px;font-weight:600;color:#fff;">${data.rows}건</div></div>
+          <div><div style="font-size:11px;color:rgba(255,255,255,0.35);">평균 CTR</div><div style="font-size:14px;font-weight:600;color:#fff;">${(data.stats.avg_ctr * 100).toFixed(3)}%</div></div>
+        </div>
+      </div>`;
+    showToast(`${data.rows}건 데이터가 학습되었습니다`);
+    loadUploadHistory();
+  } catch(e) {
+    resultEl.innerHTML = '<div style="color:#ef4444;font-size:13px;">업로드 실패</div>';
+  }
+  input.value = '';
+}
+
+async function loadUploadHistory() {
+  try {
+    const res = await fetch('/api/dashboard');
+    const data = await res.json();
+    const container = document.getElementById('uploadHistory');
+    if (!data.uploads || data.uploads.length === 0) {
+      container.innerHTML = '<div class="empty" style="padding:20px;">업로드 이력 없음</div>';
+      return;
+    }
+    container.innerHTML = '<div class="table-wrap"><table class="tbl"><thead><tr><th>파일명</th><th class="num">데이터 수</th><th class="num">평균 CTR</th><th>업로드 일시</th></tr></thead><tbody>' +
+      data.uploads.map(u => `<tr><td>${u.filename}</td><td class="num">${u.row_count}건</td><td class="num">${(u.avg_ctr*100).toFixed(3)}%</td><td>${u.uploaded_at}</td></tr>`).join('') +
+      '</tbody></table></div>';
+  } catch(e) {}
+}
+
+// ── Dashboard ──
+let campaignChart1 = null, campaignChart2 = null;
+
+async function loadDashboard() {
+  const res = await fetch('/api/dashboard');
+  const data = await res.json();
+
+  // KPIs
+  document.getElementById('dashKpis').innerHTML = `
+    <div class="kpi"><div class="kpi-label">학습 데이터</div><div class="kpi-value">${data.total_pushes}<small>건</small></div></div>
+    <div class="kpi"><div class="kpi-label">평균 CTR</div><div class="kpi-value">${(data.avg_ctr*100).toFixed(3)}<small>%</small></div></div>
+    <div class="kpi"><div class="kpi-label">총 클릭수</div><div class="kpi-value">${Number(data.total_clicks).toLocaleString()}<small>건</small></div></div>
+    <div class="kpi"><div class="kpi-label">선정 이력</div><div class="kpi-value">${data.selections_count}<small>건</small></div></div>
+  `;
+
+  // Campaign charts
+  const campaigns = data.by_campaign || [];
+  const labels = campaigns.map(c => c.campaign_type);
+  const ctrs = campaigns.map(c => (c.avg_ctr * 100).toFixed(3));
+  const clicks = campaigns.map(c => c.total_clicks);
+
+  if (campaignChart1) campaignChart1.destroy();
+  if (campaignChart2) campaignChart2.destroy();
+
+  Chart.defaults.color = 'rgba(255,255,255,0.4)';
+  Chart.defaults.borderColor = 'rgba(255,255,255,0.04)';
+  Chart.defaults.font.family = "'Noto Sans KR', sans-serif";
+
+  campaignChart1 = new Chart(document.getElementById('chartCampaignCtr'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{data: ctrs, backgroundColor: 'rgba(124,138,255,0.6)', borderRadius: 6}]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {legend:{display:false}},
+      scales: {y:{beginAtZero:true, grid:{color:'rgba(255,255,255,0.04)'}}, x:{grid:{display:false}}}
+    }
+  });
+
+  campaignChart2 = new Chart(document.getElementById('chartCampaignClicks'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{data: clicks, backgroundColor: 'rgba(52,211,153,0.6)', borderRadius: 6}]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {legend:{display:false}},
+      scales: {y:{beginAtZero:true, grid:{color:'rgba(255,255,255,0.04)'}}, x:{grid:{display:false}}}
+    }
+  });
+
+  // Top copies table
+  const topBody = document.querySelector('#topCopiesTable tbody');
+  topBody.innerHTML = (data.top_copies || []).map((c, i) => {
+    const ctrClass = c.ctr >= 0.004 ? 'ctr-high' : c.ctr >= 0.002 ? 'ctr-mid' : 'ctr-low';
+    const content = (c.content || '').replace(/\n/g, ' ').substring(0, 60);
+    return `<tr>
+      <td>${i+1}</td><td>${c.campaign_type||''}</td><td>${esc(content)}...</td>
+      <td class="num">${Number(c.click_count||0).toLocaleString()}</td>
+      <td class="num">${Number(c.sent_count||0).toLocaleString()}</td>
+      <td class="num ctr ${ctrClass}">${(c.ctr*100).toFixed(2)}%</td>
+    </tr>`;
+  }).join('');
+
+  // Bottom copies table
+  const bottomBody = document.querySelector('#bottomCopiesTable tbody');
+  bottomBody.innerHTML = (data.bottom_copies || []).map((c, i) => {
+    const content = (c.content || '').replace(/\n/g, ' ').substring(0, 60);
+    return `<tr>
+      <td>${i+1}</td><td>${c.campaign_type||''}</td><td>${esc(content)}...</td>
+      <td class="num">${Number(c.click_count||0).toLocaleString()}</td>
+      <td class="num">${Number(c.sent_count||0).toLocaleString()}</td>
+      <td class="num ctr ctr-low">${(c.ctr*100).toFixed(2)}%</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Trends ──
+let trendPresets = {};
+let selectedPreset = '';
+let trendLineChart = null;
+
+async function initTrends() {
+  const res = await fetch('/api/trends/presets');
+  const data = await res.json();
+  trendPresets = data.presets || {};
+  const container = document.getElementById('trendPresets');
+  container.innerHTML = Object.entries(trendPresets).map(([k, v]) =>
+    `<div class="trend-tab" data-key="${k}" onclick="selectPreset('${k}')">${v.name}</div>`
+  ).join('');
+}
+
+function selectPreset(key) {
+  selectedPreset = key;
+  document.querySelectorAll('.trend-tab').forEach(t => t.classList.toggle('active', t.dataset.key === key));
+  document.getElementById('trendCustomKw').value = trendPresets[key].keywords.join(', ');
+}
+
+async function searchTrend() {
+  const custom = document.getElementById('trendCustomKw').value;
+  const keywords = custom ? custom.split(',').map(s => s.trim()).filter(Boolean).slice(0, 5) : ['캠핑', '펜션', '글램핑'];
+  const timeframe = document.getElementById('trendTimeframe').value;
+
+  const area = document.getElementById('trendChartArea');
+  area.innerHTML = '<div class="loading-spinner">Google Trends 데이터 조회 중... (최대 10초)</div>';
+
+  const res = await fetch('/api/trends/search', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({keywords, timeframe})
+  });
+  const data = await res.json();
+
+  if (!data.data) {
+    area.innerHTML = `<div class="chart-card" style="border-color:rgba(251,191,36,0.3);">
+      <h3 style="color:#fbbf24;">트렌드 데이터 없음</h3>
+      <p style="font-size:13px;color:rgba(255,255,255,0.4);">${data.error || 'Google Trends 요청이 제한되었을 수 있습니다. 잠시 후 다시 시도하세요.'}</p>
+    </div>`;
+    return;
+  }
+
+  const colors = ['#7c8aff', '#34d399', '#f472b6', '#fb923c', '#a78bfa'];
+  const datasets = Object.entries(data.data.series).map(([kw, vals], i) => ({
+    label: kw,
+    data: vals,
+    borderColor: colors[i % colors.length],
+    backgroundColor: colors[i % colors.length] + '15',
+    tension: 0.3,
+    fill: true,
+    pointRadius: 0,
+    borderWidth: 2,
+  }));
+
+  area.innerHTML = '<div class="chart-card"><h3>검색 관심도 추이 (Google Trends, 한국)</h3><div class="chart-wrap" style="height:300px;"><canvas id="trendLineCanvas"></canvas></div></div>';
+
+  if (trendLineChart) trendLineChart.destroy();
+  trendLineChart = new Chart(document.getElementById('trendLineCanvas'), {
+    type: 'line',
+    data: { labels: data.data.dates, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: true, position: 'top', labels: { boxWidth: 10, padding: 16, font: { size: 11 } } } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.04)' } },
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 12, font: { size: 10 } } }
+      },
+      interaction: { mode: 'index', intersect: false },
+    }
+  });
+}
+
+async function searchRelated() {
+  const kw = document.getElementById('relatedKw').value || '캠핑';
+  const area = document.getElementById('relatedArea');
+  area.innerHTML = '<div class="loading-spinner">관련 검색어 조회 중...</div>';
+
+  const res = await fetch('/api/trends/related', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({keyword: kw})
+  });
+  const data = await res.json();
+
+  if (!data.data) {
+    area.innerHTML = `<div style="color:rgba(255,255,255,0.4);font-size:13px;">${data.error || '데이터 없음'}</div>`;
+    return;
+  }
+
+  let html = '<div class="chart-row">';
+  // Rising
+  html += '<div class="chart-card"><h3>급상승 검색어</h3>';
+  if (data.data.rising && data.data.rising.length > 0) {
+    html += '<div class="table-wrap"><table class="tbl"><thead><tr><th>키워드</th><th class="num">상승률</th></tr></thead><tbody>';
+    html += data.data.rising.map(r => `<tr><td>${esc(String(r.query || ''))}</td><td class="num ctr-high">${r.value || ''}</td></tr>`).join('');
+    html += '</tbody></table></div>';
+  } else { html += '<div style="padding:20px;color:rgba(255,255,255,0.3);font-size:13px;">데이터 없음</div>'; }
+  html += '</div>';
+
+  // Top
+  html += '<div class="chart-card"><h3>인기 검색어</h3>';
+  if (data.data.top && data.data.top.length > 0) {
+    html += '<div class="table-wrap"><table class="tbl"><thead><tr><th>키워드</th><th class="num">관심도</th></tr></thead><tbody>';
+    html += data.data.top.map(r => `<tr><td>${esc(String(r.query || ''))}</td><td class="num">${r.value || ''}</td></tr>`).join('');
+    html += '</tbody></table></div>';
+  } else { html += '<div style="padding:20px;color:rgba(255,255,255,0.3);font-size:13px;">데이터 없음</div>'; }
+  html += '</div></div>';
+
+  area.innerHTML = html;
+}
+
+// ── Calendar ──
+async function loadCalendar() {
+  const res = await fetch('/api/trends/calendar');
+  const data = await res.json();
+  const cal = data.calendar || {};
+  const grid = document.getElementById('calendarGrid');
+  const now = new Date().getMonth() + 1;
+
+  grid.innerHTML = Object.entries(cal).map(([m, info]) => {
+    const s = info.season;
+    const isCurrent = parseInt(m) === now;
+    return `
+    <div class="cal-card ${s}" style="${isCurrent ? 'border-color:rgba(124,138,255,0.4);background:rgba(124,138,255,0.04);' : ''}">
+      <div class="cal-month">${info.name} ${isCurrent ? '<span style="font-size:10px;color:#7c8aff;font-weight:600;"> (현재)</span>' : ''}</div>
+      <span class="cal-badge ${s}">${info.season_label}</span>
+      <div class="cal-info">
+        ${info.holidays.length > 0 ? `<div><strong>연휴:</strong> ${info.holidays.join(', ')}</div>` : ''}
+        <div><strong>날씨:</strong> ${info.weather}</div>
+        <div><strong>트렌드:</strong> ${info.trend}</div>
+        <div><strong>추천:</strong> ${info.push_tip}</div>
+      </div>
+      <div class="demand-bar"><div class="demand-fill" style="width:${info.demand_level * 10}%"></div></div>
+      <div style="font-size:10px;color:rgba(255,255,255,0.3);margin-top:4px;">수요 레벨: ${info.demand_level}/10</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Market ──
+async function loadMarket() {
+  const res = await fetch('/api/trends/market');
+  const data = await res.json();
+  const market = data.market || {};
+
+  // Type bars
+  const typeColors = ['#7c8aff', '#34d399', '#f472b6', '#fb923c', '#a78bfa'];
+  document.getElementById('marketTypeChart').innerHTML = (market.types || []).map((t, i) => `
+    <div class="market-bar">
+      <div class="market-name">${t.name}</div>
+      <div class="market-track">
+        <div class="market-fill" style="width:${t.share}%;background:${typeColors[i]};">${t.share}%</div>
+      </div>
+      <div class="market-val" style="color:${t.growth.startsWith('+') ? '#34d399' : '#ef4444'}">${t.growth}</div>
+    </div>
+  `).join('');
+
+  // Region bars
+  const regColors = ['#7c8aff','#a78bfa','#34d399','#06b6d4','#fbbf24','#f472b6','#fb923c','#818cf8','#94a3b8'];
+  document.getElementById('marketRegionChart').innerHTML = (market.regions || []).map((r, i) => `
+    <div class="market-bar">
+      <div class="market-name">${r.name}</div>
+      <div class="market-track">
+        <div class="market-fill" style="width:${r.share}%;background:${regColors[i % regColors.length]};">${r.share}%</div>
+      </div>
+      <div class="market-val">${r.hot_keywords}</div>
+    </div>
+  `).join('');
+
+  // Type table
+  document.querySelector('#marketTypeTable tbody').innerHTML = (market.types || []).map(t => `
+    <tr><td>${t.name}</td><td class="num">${t.share}%</td>
+    <td class="num" style="color:${t.growth.startsWith('+') ? '#34d399' : '#ef4444'}">${t.growth}</td>
+    <td>${t.peak_months}</td><td style="font-size:12px;color:rgba(255,255,255,0.5);">${t.note}</td></tr>
+  `).join('');
+
+  // Consumer profile
+  const consumer = market.consumer || {};
+  document.getElementById('consumerProfile').innerHTML = Object.entries(consumer).map(([k, v]) => {
+    const labels = {
+      core_age: '핵심 연령대', gender_ratio: '성별 비율', avg_nights: '평균 박수',
+      avg_price: '평균 가격대', booking_lead: '예약 리드타임',
+      peak_booking_day: '예약 집중 요일', device: '디바이스'
+    };
+    return `<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.04);display:flex;justify-content:space-between;">
+      <span style="font-size:13px;color:rgba(255,255,255,0.45);">${labels[k] || k}</span>
+      <span style="font-size:14px;font-weight:600;color:#fff;">${v}</span>
+    </div>`;
+  }).join('');
+
+  // Region table
+  document.querySelector('#marketRegionTable tbody').innerHTML = (market.regions || []).map(r => `
+    <tr><td>${r.name}</td><td class="num">${r.share}%</td><td style="font-size:12px;">${r.hot_keywords}</td></tr>
+  `).join('');
+}
+
+// ── Insights ──
+async function loadInsights() {
+  const monthVal = document.getElementById('insightMonth').value;
+  const url = monthVal && monthVal !== '0' ? `/api/trends/insights?month=${monthVal}` : '/api/trends/insights';
+  const res = await fetch(url);
+  const data = await res.json();
+  const ins = data.insights || {};
+  const area = document.getElementById('insightsArea');
+
+  const cur = ins.current_month || {};
+  const next = ins.next_month || {};
+  const recs = ins.recommendations || [];
+  const campaigns = ins.recommended_campaigns || [];
+  const keywords = ins.trend_keywords || [];
+
+  let html = '';
+
+  // Current month summary
+  html += `<div class="kpi-row" style="grid-template-columns:repeat(3,1fr);">
+    <div class="kpi">
+      <div class="kpi-label">현재 시즌</div>
+      <div class="kpi-value" style="font-size:20px;">${cur.name || ''} <small>${cur.season_label || ''}</small></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">수요 레벨</div>
+      <div class="kpi-value">${cur.demand_level || 0}<small>/10</small></div>
+      <div class="demand-bar" style="margin-top:8px;"><div class="demand-fill" style="width:${(cur.demand_level||0)*10}%"></div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">다음 달</div>
+      <div class="kpi-value" style="font-size:20px;">${next.name || ''} <small>${next.season_label || ''}</small></div>
+    </div>
+  </div>`;
+
+  // Trend keywords
+  if (keywords.length > 0) {
+    html += `<div class="chart-card"><h3>현재 트렌드 키워드</h3><div class="tag-list">`;
+    html += keywords.map(k => `<div class="tag">${k}</div>`).join('');
+    html += '</div></div>';
+  }
+
+  // Recommended campaigns
+  if (campaigns.length > 0) {
+    html += `<div class="chart-card"><h3>추천 기획전</h3><div class="tag-list">`;
+    html += campaigns.map(c => `<div class="tag" style="background:rgba(52,211,153,0.1);color:#34d399;">${c}</div>`).join('');
+    html += '</div></div>';
+  }
+
+  // Recommendations
+  if (recs.length > 0) {
+    html += '<h3 style="font-size:14px;font-weight:600;color:rgba(255,255,255,0.5);margin:20px 0 12px;">전략 제안</h3>';
+    html += recs.map(r => `
+      <div class="insight-card ${r.priority}">
+        <div class="insight-type">${r.type}</div>
+        <div class="insight-title">${r.title}</div>
+        <div class="insight-desc">${r.desc}</div>
+      </div>
+    `).join('');
+  }
+
+  // Push tip
+  if (cur.push_tip) {
+    html += `<div class="chart-card" style="border-color:rgba(124,138,255,0.2);margin-top:16px;">
+      <h3 style="color:#7c8aff;">이달의 푸시 팁</h3>
+      <p style="font-size:14px;color:rgba(255,255,255,0.6);line-height:1.7;">${cur.push_tip}</p>
+    </div>`;
+  }
+
+  area.innerHTML = html;
+}
+
+// Init date
+document.getElementById('sendDate').valueAsDate = new Date();
+</script>
+</body>
+</html>

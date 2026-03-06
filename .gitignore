@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+cache/
+uploads/*
+!uploads/.gitkeep
+database.db
+.DS_Store
