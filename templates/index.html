@@ -195,36 +195,16 @@ body{font-family:'Noto Sans KR',sans-serif;background:#0f1117;color:#e0e0e0;min-
     <!-- PAGE: Generate -->
     <div class="page active" id="page-generate">
       <div class="page-title">앱푸시 카피 생성</div>
-      <div class="page-sub">기획전과 옵션을 설정하면 학습된 패턴 기반으로 카피를 생성합니다</div>
+      <div class="page-sub">키워드를 입력하면 학습된 고성과 톤앤매너로 카피를 생성합니다</div>
 
       <div class="form-grid">
-        <div class="form-group">
-          <div class="form-label">기획전 유형</div>
-          <select class="form-select" id="campaignType">
-            <option value="인기급상승">인기급상승</option>
-            <option value="신규입점">신규입점</option>
-            <option value="위클리픽">위클리픽</option>
-            <option value="할인/쿠폰">할인/쿠폰</option>
-            <option value="시즌캠핑">시즌캠핑</option>
-            <option value="테마캠핑">테마캠핑</option>
-            <option value="숙박세일">숙박세일</option>
-            <option value="기타">기타</option>
-          </select>
+        <div class="form-group full">
+          <div class="form-label">키워드 (필수)</div>
+          <input class="form-input" id="keyword" placeholder="예: 봄캠핑, 인기급상승, 가평, 물놀이, 벚꽃, 신규입점" style="font-size:16px;padding:14px;font-weight:600;">
         </div>
         <div class="form-group">
           <div class="form-label">혜택 금액 (없으면 비워두세요)</div>
           <input class="form-input" id="benefitAmount" placeholder="예: 15000, 20000">
-        </div>
-        <div class="form-group">
-          <div class="form-label">시즌</div>
-          <select class="form-select" id="season">
-            <option value="auto">자동 (발송일 기준)</option>
-            <option value="spring">봄</option>
-            <option value="summer">여름</option>
-            <option value="fall">가을</option>
-            <option value="winter">겨울</option>
-            <option value="none">시즌 없음</option>
-          </select>
         </div>
         <div class="form-group">
           <div class="form-label">톤</div>
@@ -234,25 +214,22 @@ body{font-family:'Noto Sans KR',sans-serif;background:#0f1117;color:#e0e0e0;min-
             <option value="urgent">긴급/긴박</option>
           </select>
         </div>
-        <div class="form-group">
-          <div class="form-label">발송 예정일</div>
-          <input class="form-input" id="sendDate" type="date">
-        </div>
-        <div class="form-group">
-          <div class="form-label">커스텀 주제 (선택)</div>
-          <input class="form-input" id="customSubject" placeholder="예: 봄맞이 추천 캠핑장">
-        </div>
       </div>
 
-      <div class="btn-row" style="margin-bottom:28px;">
+      <div class="btn-row" style="margin-bottom:12px;">
         <button class="btn btn-primary" onclick="generateCopies()">카피 10안 생성</button>
         <button class="btn btn-ghost" onclick="generateCopies(20)">20안 생성</button>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(255,255,255,0.4);cursor:pointer;margin-left:8px;">
+          <input type="checkbox" id="useTrends"> 트렌드 관련 키워드 연동
+        </label>
       </div>
+
+      <div id="trendKeywords" style="margin-bottom:20px;"></div>
 
       <div id="copyResults">
         <div class="empty">
           <div class="empty-icon">&#9998;</div>
-          옵션을 설정하고 '카피 생성' 버튼을 눌러주세요
+          키워드를 입력하고 '카피 생성' 버튼을 눌러주세요
         </div>
       </div>
     </div>
@@ -487,24 +464,38 @@ function showToast(msg) {
 
 // ── Generate ──
 async function generateCopies(count = 10) {
+  const keyword = document.getElementById('keyword').value.trim();
+  if (!keyword) { showToast('키워드를 입력해주세요'); return; }
+
+  const useTrendsEl = document.getElementById('useTrends');
   const body = {
-    campaign_type: document.getElementById('campaignType').value,
+    keyword: keyword,
     benefit_amount: document.getElementById('benefitAmount').value || null,
-    season: document.getElementById('season').value,
     tone: document.getElementById('tone').value,
-    send_date: document.getElementById('sendDate').value || null,
-    custom_subject: document.getElementById('customSubject').value || null,
+    use_trends: useTrendsEl ? useTrendsEl.checked : false,
     count: count,
   };
+
+  const container = document.getElementById('copyResults');
+  container.innerHTML = '<div class="empty">카피 생성 중...</div>';
 
   const res = await fetch('/api/generate', {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
   });
   const data = await res.json();
 
-  const container = document.getElementById('copyResults');
+  // 트렌드 관련 키워드 표시
+  const trendDiv = document.getElementById('trendKeywords');
+  if (trendDiv && data.extra_keywords && data.extra_keywords.length > 0) {
+    trendDiv.innerHTML = '<span style="color:#888;margin-right:8px;">연동 키워드:</span>' +
+      data.extra_keywords.map(k => `<span style="background:#2a2a3e;padding:4px 10px;border-radius:12px;font-size:13px;margin:2px;">${esc(k)}</span>`).join('');
+    trendDiv.style.display = 'flex';
+  } else if (trendDiv) {
+    trendDiv.style.display = 'none';
+  }
+
   if (!data.copies || data.copies.length === 0) {
-    container.innerHTML = '<div class="empty">생성된 카피가 없습니다. 옵션을 변경해보세요.</div>';
+    container.innerHTML = '<div class="empty">생성된 카피가 없습니다. 키워드를 변경해보세요.</div>';
     return;
   }
 
@@ -528,17 +519,16 @@ function esc(s) {
 
 async function selectCopy(idx) {
   const card = document.getElementById('copy-' + idx);
-  const campaign = document.getElementById('campaignType').value;
-  const sendDate = document.getElementById('sendDate').value;
+  const keyword = document.getElementById('keyword').value.trim();
 
   await fetch('/api/select', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({
-      campaign_type: campaign,
+      campaign_type: keyword,
       title: card.dataset.title,
       body: card.dataset.body,
       full_copy: card.dataset.full,
-      send_date: sendDate,
+      send_date: '',
     })
   });
 

@@ -14,7 +14,6 @@ from trends import (
     KEYWORD_PRESETS, fetch_google_trends, fetch_related_queries,
     get_full_calendar, get_season_info, get_market_data, get_push_insights,
 )
-
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = os.path.join(os.path.dirname(__file__), 'uploads')
 app.config['DATABASE'] = os.path.join(os.path.dirname(__file__), 'database.db')
@@ -135,37 +134,33 @@ def index():
 @app.route('/api/generate', methods=['POST'])
 def api_generate():
     data = request.json
-    campaign_type = data.get('campaign_type', '기타')
-    benefit_amount = data.get('benefit_amount')
-    season = data.get('season', 'auto')
-    tone = data.get('tone', 'casual')
-    send_date = data.get('send_date')
-    custom_subject = data.get('custom_subject')
-    count = int(data.get('count', 10))
+    keyword = data.get('keyword', '').strip()
+    if not keyword:
+        return jsonify({'error': '키워드를 입력해주세요', 'copies': []})
 
-    # 학습된 고성과 패턴 가져오기
-    db = get_db()
-    rows = db.execute(
-        'SELECT content, ctr FROM push_data WHERE ctr >= 0.003 ORDER BY ctr DESC LIMIT 20'
-    ).fetchall()
-    learned = []
-    for r in rows:
-        content = r['content']
-        if content and '\n' in content:
-            parts = content.split('\n', 1)
-            learned.append({'title': parts[0].strip(), 'ctr': r['ctr']})
+    benefit_amount = data.get('benefit_amount')
+    tone = data.get('tone', 'casual')
+    count = int(data.get('count', 10))
+    use_trends = data.get('use_trends', False)
+
+    # 트렌드 관련 키워드 가져오기
+    extra_keywords = []
+    if use_trends:
+        try:
+            result = fetch_related_queries(keyword)
+            if result and result.get('top'):
+                extra_keywords = [r['query'] for r in result['top'][:5] if r.get('query')]
+        except Exception:
+            pass
 
     copies = generate_copies(
-        campaign_type=campaign_type,
+        keyword=keyword,
         benefit_amount=benefit_amount,
-        season=season,
         tone=tone,
-        send_date=send_date,
-        custom_subject=custom_subject,
         count=count,
-        learned_patterns=learned,
+        extra_keywords=extra_keywords,
     )
-    return jsonify({'copies': copies})
+    return jsonify({'copies': copies, 'extra_keywords': extra_keywords})
 
 
 @app.route('/api/select', methods=['POST'])
